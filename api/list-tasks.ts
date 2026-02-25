@@ -1,25 +1,50 @@
 /**
  * OpenClaw 对接：查询任务 API
  *
- * 请求：POST /api/list-tasks
- * Body (JSON):
- *   - userCode: string  必填，专属码（任务归属用户）
- *   - date: string      可选，YYYY-MM-DD；若传入，则只查该日期的任务
- *   - onlyIncomplete: boolean 可选，true 时只返回未完成任务（status === 'Todo'）
+ * 支持 GET 和 POST，路径固定为：/api/list-tasks
  *
- * 用于场景：
- * 1. 查看所有未完成任务
- * 2. 查看今天所有任务（已完成 / 未完成）
- * 3. 查看今天未完成任务
+ * GET 示例：
+ *   /api/list-tasks?userCode=hanli816
+ *   /api/list-tasks?userCode=hanli816&date=2025-02-26
+ *   /api/list-tasks?userCode=hanli816&onlyIncomplete=true
+ *
+ * POST Body (JSON): userCode（必填）, date（可选 YYYY-MM-DD）, onlyIncomplete（可选 true）
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 
+function getParams(req: VercelRequest): {
+  userCode: string;
+  date?: string;
+  onlyIncomplete: boolean;
+} {
+  if (req.method === 'GET') {
+    const q = req.query || {};
+    const userCode = typeof q.userCode === 'string' ? q.userCode.trim() : '';
+    const date =
+      typeof q.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(q.date) ? q.date : undefined;
+    const onlyIncomplete =
+      q.onlyIncomplete === 'true' || q.onlyIncomplete === '1' || q.onlyIncomplete === 'yes';
+    return { userCode, date, onlyIncomplete };
+  }
+  let body: { userCode?: string; date?: string; onlyIncomplete?: boolean };
+  try {
+    body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+  } catch {
+    return { userCode: '', onlyIncomplete: false };
+  }
+  const userCode = typeof body.userCode === 'string' ? body.userCode.trim() : '';
+  const date =
+    typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : undefined;
+  const onlyIncomplete = Boolean(body.onlyIncomplete);
+  return { userCode, date, onlyIncomplete };
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return res.status(405).json({ error: '请使用 POST 方法' });
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: '请使用 GET 或 POST 方法' });
   }
 
   const apiKey = process.env.TASK_API_KEY;
@@ -38,21 +63,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  let body: { userCode?: string; date?: string; onlyIncomplete?: boolean };
-  try {
-    body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-  } catch {
-    return res.status(400).json({ error: '请求体必须是合法 JSON' });
-  }
-
-  const userCode = typeof body.userCode === 'string' ? body.userCode.trim() : '';
+  const { userCode, date, onlyIncomplete } = getParams(req);
   if (!userCode) {
-    return res.status(400).json({ error: '缺少 userCode（专属码）' });
+    return res.status(400).json({ error: '缺少 userCode（专属码），GET 时用 ?userCode=xxx' });
   }
-
-  const date =
-    typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : undefined;
-  const onlyIncomplete = Boolean(body.onlyIncomplete);
 
   try {
     const supabase = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });

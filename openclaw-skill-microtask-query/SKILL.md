@@ -66,42 +66,52 @@ tags:
   - `today-all`：用户想看「今天有哪些任务，哪些完成，哪些未完成」
   - `today-unfinished`：用户想看「今天有哪些任务还没完成」
 
+## 查询任务 API 端点（必读）
+
+- **唯一路径**：`/api/list-tasks`（不是 /api/tasks、/api/list、/api/get-tasks）
+- **支持方法**：GET 和 POST
+- **Base URL**：环境变量 `MICROTASK_API_URL`，例如 `https://ktask.kanjian.com`（不要末尾斜杠）
+
+**GET 示例（推荐，可直接在浏览器或 curl 用）：**
+
+1. 所有未完成任务：
+   ```bash
+   curl -s "https://ktask.kanjian.com/api/list-tasks?userCode=hanli816&onlyIncomplete=true"
+   ```
+2. 今天所有任务（含完成/未完成）：
+   ```bash
+   curl -s "https://ktask.kanjian.com/api/list-tasks?userCode=hanli816&date=2025-02-26"
+   ```
+   （将 2025-02-26 换成当天日期 YYYY-MM-DD）
+3. 今天未完成任务：
+   ```bash
+   curl -s "https://ktask.kanjian.com/api/list-tasks?userCode=hanli816&date=2025-02-26&onlyIncomplete=true"
+   ```
+
+**POST 示例（Body JSON）：**
+- 同上逻辑：`{"userCode":"hanli816","onlyIncomplete":true}` 或 `{"userCode":"hanli816","date":"2025-02-26"}` 等。
+- 若配置了 TASK_API_KEY，需加请求头：`Authorization: Bearer <TASK_API_KEY>`。
+
+返回格式：`{"ok":true,"tasks":[{ "id","title","date","status","createdAt" }, ...]}`
+
 ## Workflow
 
 1. 识别用户意图并设置 `mode`：
    - 「所有没有完成的任务」→ `mode = all-unfinished`
    - 「今天的任务有哪些，哪些完成，哪些未完成」→ `mode = today-all`
    - 「今天有哪些任务还没完成」→ `mode = today-unfinished`
-2. 从环境变量读取：
-   - `MICROTASK_API_URL`：MicroTask 的 API 根地址（如 `https://ktask.kanjian.com`，不要末尾斜杠）
-   - `MICROTASK_USER_CODE`：用户的专属码（与网页登录一致）
-   - `MICROTASK_TASK_API_KEY`：（可选）若 MicroTask 部署时配置了 TASK_API_KEY，此处需设置相同值
-3. 计算「今天」的日期（服务器或本地时区均可，格式 `YYYY-MM-DD`）。
-4. 根据 `mode` 组织请求体并调用：
+2. 从环境变量读取 `MICROTASK_API_URL`、`MICROTASK_USER_CODE`、可选 `MICROTASK_TASK_API_KEY`。
+3. 计算「今天」的日期，格式 `YYYY-MM-DD`。
+4. **必须请求的 URL 路径是 `/api/list-tasks`**（不是 /api/tasks 或 /api/list）。根据 `mode` 调用：
 
-   - **所有未完成任务**（all-unfinished）：
-     ```bash
-     curl -s -X POST "${MICROTASK_API_URL}/api/list-tasks" \
-       -H "Content-Type: application/json" \
-       ${MICROTASK_TASK_API_KEY:+-H "Authorization: Bearer ${MICROTASK_TASK_API_KEY}"} \
-       -d "{\"userCode\":\"${MICROTASK_USER_CODE}\",\"onlyIncomplete\":true}"
-     ```
+   - **all-unfinished**：GET `{MICROTASK_API_URL}/api/list-tasks?userCode={MICROTASK_USER_CODE}&onlyIncomplete=true`
+   - **today-all**：GET `{MICROTASK_API_URL}/api/list-tasks?userCode={MICROTASK_USER_CODE}&date={今天YYYY-MM-DD}`
+   - **today-unfinished**：GET `{MICROTASK_API_URL}/api/list-tasks?userCode={MICROTASK_USER_CODE}&date={今天YYYY-MM-DD}&onlyIncomplete=true`
 
-   - **今天的任务（已完成/未完成）**（today-all）：
-     ```bash
-     curl -s -X POST "${MICROTASK_API_URL}/api/list-tasks" \
-       -H "Content-Type: application/json" \
-       ${MICROTASK_TASK_API_KEY:+-H "Authorization: Bearer ${MICROTASK_TASK_API_KEY}"} \
-       -d "{\"userCode\":\"${MICROTASK_USER_CODE}\",\"date\":\"<今天日期>\"}"
-     ```
-
-   - **今天未完成任务**（today-unfinished）：
-     ```bash
-     curl -s -X POST "${MICROTASK_API_URL}/api/list-tasks" \
-       -H "Content-Type: application/json" \
-       ${MICROTASK_TASK_API_KEY:+-H "Authorization: Bearer ${MICROTASK_TASK_API_KEY}"} \
-       -d "{\"userCode\":\"${MICROTASK_USER_CODE}\",\"date\":\"<今天日期>\",\"onlyIncomplete\":true}"
-     ```
+   或使用 POST 到 `{MICROTASK_API_URL}/api/list-tasks`，Body 分别为：
+   - `{"userCode":"<USER_CODE>","onlyIncomplete":true}`
+   - `{"userCode":"<USER_CODE>","date":"<今天YYYY-MM-DD>"}`
+   - `{"userCode":"<USER_CODE>","date":"<今天YYYY-MM-DD>","onlyIncomplete":true}`
 
 5. 根据接口返回：
    - 若 `ok === true` 且 `tasks` 为数组：
