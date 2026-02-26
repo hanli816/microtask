@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { Task, TaskStatus } from './types';
 import MonthView from './components/MonthView';
 import WeekView from './components/WeekView';
+import DayView from './components/DayView';
 import QuickAdd from './components/QuickAdd';
 import DashboardModal from './components/DashboardModal';
 import BookmarksModal from './components/BookmarksModal';
@@ -24,7 +25,7 @@ import {
   loginWithCode,
 } from './services/supabase';
 
-type ViewMode = 'month' | 'week';
+type ViewMode = 'month' | 'week' | 'day';
 
 const App: React.FC = () => {
   const userCode = getCurrentUserCode();
@@ -387,6 +388,15 @@ const AppContent: React.FC<{ userCode: string }> = ({ userCode }) => {
           
           <div className="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
             <button 
+              onClick={() => {
+                setViewMode('day');
+                setFocusedDate(new Date());
+              }}
+              className={`px-4 py-1 text-[12px] font-semibold rounded-md transition-all ${viewMode === 'day' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
+            >
+              日看板
+            </button>
+            <button 
               onClick={() => setViewMode('month')}
               className={`px-4 py-1 text-[12px] font-semibold rounded-md transition-all ${viewMode === 'month' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
             >
@@ -451,7 +461,21 @@ const AppContent: React.FC<{ userCode: string }> = ({ userCode }) => {
                 </p>
               </div>
             )}
-            {viewMode === 'month' ? (
+            {viewMode === 'day' ? (
+              <div className="h-full w-full animate-in fade-in duration-300">
+                <DayView
+                  tasks={tasks}
+                  focusedDate={focusedDate}
+                  onDateChange={setFocusedDate}
+                  onAddTask={addTask}
+                  isAddLoading={isCloudEnabled && saveStatus === 'saving'}
+                  onToggleTask={toggleTask}
+                  onDeleteTask={deleteTask}
+                  onMoveTask={moveTask}
+                  onUpdateTask={updateTask}
+                />
+              </div>
+            ) : viewMode === 'month' ? (
               <div className="h-full w-full animate-in fade-in duration-300">
                 <MonthView tasks={tasks} focusedDate={focusedDate} onDateClick={handleDateFocus} onToggleTask={toggleTask} onDeleteTask={deleteTask} onMoveTask={moveTask} onUpdateTask={updateTask} />
               </div>
@@ -464,7 +488,7 @@ const AppContent: React.FC<{ userCode: string }> = ({ userCode }) => {
         )}
       </main>
 
-      <QuickAdd onAdd={addTask} isLoading={isCloudEnabled && saveStatus === 'saving'} />
+      {viewMode !== 'day' && <QuickAdd onAdd={addTask} isLoading={isCloudEnabled && saveStatus === 'saving'} />}
       
       {/* 我的收藏弹窗 */}
       <BookmarksModal isOpen={isBookmarksOpen} onClose={() => setIsBookmarksOpen(false)} userCode={userCode} />

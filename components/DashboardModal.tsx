@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { METABASE_DASHBOARD_URL } from '../constants';
 
 interface DashboardModalProps {
   isOpen: boolean;
@@ -58,7 +59,7 @@ const DashboardModal: React.FC<DashboardModalProps> = ({ isOpen, onClose }) => {
         {/* iframe容器 */}
         <div className="flex-1 overflow-hidden p-4">
           <iframe
-            src="https://metabase.kanjian.com/public/dashboard/5cf50d09-0ee7-4e41-be3f-9ef9869e5dfe"
+            src={METABASE_DASHBOARD_URL}
             frameBorder="0"
             width="100%"
             height="100%"
